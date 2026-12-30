@@ -19,6 +19,11 @@ Instructors often collect assignments across email, messaging apps, and shared d
 
 ## AWS S3 Architecture & Security
 
+![CourseDrop AWS Architecture — Amazon S3 Storage & Access Control](docs/aws-architecture.jpg)
+
+<details>
+<summary>View end-to-end application flow diagram (Mermaid)</summary>
+
 ```mermaid
 flowchart LR
     Student["Student Browser\nReact 19 · TypeScript · Vite 8"]
@@ -54,6 +59,8 @@ flowchart LR
     style Server fill:#f6f7f5,stroke:#66706a,stroke-width:1.5px
     style Local fill:#fafaf7,stroke:#c9c9c0,stroke-dasharray: 5 5
 ```
+
+</details>
 
 ### Request Flow Overview
 
