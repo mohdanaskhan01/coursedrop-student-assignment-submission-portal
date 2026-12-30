@@ -19,20 +19,52 @@ Instructors often collect assignments across email, messaging apps, and shared d
 
 ## AWS S3 Architecture & Security
 
-```text
-Browser (React 19 + TypeScript + Vite)
-            │
-            ▼
-Express 4 API (Node.js + Multer + AWS SDK v3)
-            │
-   ┌────────┴─────────┐
-   │                  │
-   ▼ (AWS env set)    ▼ (No AWS env set)
-Amazon S3          Local Storage Mirror
-(ap-southeast-2)   (s3-bucket-local/)
-├── cloud-fundamentals/
-└── data-structures/
+```mermaid
+flowchart LR
+    Student["Student Browser\nReact 19 · TypeScript · Vite 8"]
+
+    subgraph Server["Backend Application Layer (Node.js)"]
+        API["Express 4 API + Multer\n15 MB cap · Allowlist · Key sanitizer\nDELETE returns 403 Forbidden"]
+        SDK["AWS SDK v3\n@aws-sdk/client-s3"]
+        API --> SDK
+    end
+
+    subgraph AWS["AWS Cloud — Region: ap-southeast-2"]
+        IAM["Dedicated IAM User\nLeast-Privilege Inline Policy\nServer-side env credentials only"]
+        subgraph S3["Private Amazon S3 Bucket\nBlock All Public Access · SSE-S3 Encryption"]
+            P1["cloud-fundamentals/"]
+            P2["data-structures/"]
+        end
+        IAM -->|"ListBucket (prefix-scoped)\nGetObject · PutObject"| S3
+    end
+
+    subgraph Local["Zero-Config Local Fallback"]
+        Mirror["s3-bucket-local/\nMirrored course folders + _manifest.json"]
+    end
+
+    PyClient["Optional Companion Client\nPython · Streamlit · Boto3"]
+
+    Student -->|"HTTPS / REST & Multipart\nNo AWS keys in browser"| API
+    SDK -->|"AWS env vars configured"| IAM
+    SDK -.->|"AWS env vars omitted"| Mirror
+    PyClient -->|"Direct local upload/list"| IAM
+
+    style AWS fill:#f0f7f4,stroke:#1f5c4a,stroke-width:2px
+    style S3 fill:#ffffff,stroke:#1f5c4a,stroke-width:1.5px
+    style Server fill:#f6f7f5,stroke:#66706a,stroke-width:1.5px
+    style Local fill:#fafaf7,stroke:#c9c9c0,stroke-dasharray: 5 5
 ```
+
+### Request Flow Overview
+
+| Operation | Path | AWS Action / Safeguard |
+| --- | --- | --- |
+| **Upload** | Browser → `POST /api/submissions` → S3 | Validates extension, non-empty size, ≤ 15 MB, email/lengths; adds 4-hex suffix; calls `PutObjectCommand` into `<course>/` |
+| **Browse / Search** | Browser → `GET /api/submissions` → S3 | Paginated `ListObjectsV2Command` (`ContinuationToken`) + `HeadObjectCommand` metadata read |
+| **Preview** | Browser → `GET /api/submissions/preview` → S3 | Strict key validation; `GetObjectCommand`; returns UTF-8 plain text only (≤ 256 KB, text extensions) |
+| **Download** | Browser → `GET /api/submissions/download` → S3 | `GetObjectCommand`; enforces `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff` |
+| **Edit Metadata** | Browser → `PUT /api/submissions` → S3 | `CopyObjectCommand` (`MetadataDirective: 'REPLACE'`) updates metadata in place without deleting files |
+| **Delete** | Browser → `DELETE /api/submissions` | **Blocked (`403 Forbidden`)** — student submissions are preserved |
 
 ### Bucket Configuration
 - **Private bucket** deployed in **`ap-southeast-2`** with **Block all public access** enabled.
