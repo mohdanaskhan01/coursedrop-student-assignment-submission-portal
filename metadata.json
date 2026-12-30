@@ -1,0 +1,6 @@
+{
+  "name": "CourseDrop — Student Assignment Submission Portal",
+  "description": "A simple academic assignment drop-off portal where students select a course, enter their details, and upload files into organized S3 course folders.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
